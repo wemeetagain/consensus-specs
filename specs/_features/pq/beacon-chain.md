@@ -11,6 +11,7 @@
   - [New `XMSSSignature`](#new-xmsssignature)
   - [New `XMSSSignatures`](#new-xmsssignatures)
   - [New `VRFRoot`](#new-vrfroot)
+  - [New `VRFRoots`](#new-vrfroots)
   - [New `VRFProof`](#new-vrfproof)
   - [New `ValidatorPreregistrationRequests`](#new-validatorpreregistrationrequests)
   - [New `BuilderPreregistrationRequests`](#new-builderpreregistrationrequests)
@@ -245,6 +246,19 @@ class VRFRoot(Bytes40):
     """
     The root of a validator's VRF tree.
     """
+```
+
+### New `VRFRoots`
+
+*[New in PQ:EIP8530]*
+
+```python
+class VRFRoots(ProgressiveList[VRFRoot]):
+    """
+    The VRF roots of all validators.
+    """
+
+    LIMIT = None
 ```
 
 ### New `VRFProof`
@@ -605,10 +619,13 @@ class BeaconBlockBody(ProgressiveContainer):
 *Note*: `attesting_sets` holds the attesting sets of the previous, current and
 next epochs, at the position of the epoch modulo `ATTESTING_SET_EPOCHS`.
 `core_entry_balance` is the entry budget kept for waiting core entrants.
+`vrf_roots` holds the VRF root of each validator at the validator's index. It is
+kept out of `Validator` so that the container keeps its fields and their
+positions.
 
 ```python
 class BeaconState(ProgressiveContainer):
-    ACTIVE_FIELDS = active_fields(width=53, gaps=(8, 9, 10, 22, 23, 28, 46, 47, 50))
+    ACTIVE_FIELDS = active_fields(width=54, gaps=(8, 9, 10, 22, 23, 28, 46, 47, 50))
 
     genesis_time: Uint64
     genesis_validators_root: Root
@@ -666,6 +683,8 @@ class BeaconState(ProgressiveContainer):
     attesting_sets: AttestingSets
     # [New in PQ:EIP8558]
     core_entry_balance: Gwei
+    # [New in PQ:EIP8530]
+    vrf_roots: VRFRoots
 ```
 
 #### `Builder`
@@ -873,8 +892,6 @@ class SingleAttestation(Container):
 class Validator(Container):
     # [Modified in PQ:EIP8530]
     pubkey: XMSSPubkey
-    # [New in PQ:EIP8530]
-    vrf_root: VRFRoot
     withdrawal_credentials: Bytes32
     effective_balance: Gwei
     slashed: Boolean
@@ -1226,7 +1243,7 @@ def is_valid_vrf_proof(
             value = shake256(proof[height + 1] + value)
         else:
             value = shake256(value + proof[height + 1])
-    return value == state.validators[validator_index].vrf_root
+    return value == state.vrf_roots[validator_index]
 ```
 
 #### Modified `is_pending_validator`
@@ -2563,15 +2580,11 @@ def process_deposit_request(state: BeaconState, deposit_request: DepositRequest)
 def get_validator_from_deposit(
     # [Modified in PQ:EIP8530]
     pubkey: XMSSPubkey,
-    # [New in PQ:EIP8530]
-    vrf_root: VRFRoot,
     withdrawal_credentials: Bytes32,
     amount: Gwei,
 ) -> Validator:
     validator = Validator(
         pubkey=pubkey,
-        # [New in PQ:EIP8530]
-        vrf_root=vrf_root,
         withdrawal_credentials=withdrawal_credentials,
         effective_balance=Gwei(0),
         slashed=Boolean(False),
@@ -2604,9 +2617,10 @@ def add_validator_to_registry(
     amount: Gwei,
 ) -> None:
     index = get_index_for_new_validator(state)
-    # [Modified in PQ:EIP8530]
-    validator = get_validator_from_deposit(pubkey, vrf_root, withdrawal_credentials, amount)
+    validator = get_validator_from_deposit(pubkey, withdrawal_credentials, amount)
     set_or_append_list(state.validators, index, validator)
+    # [New in PQ:EIP8530]
+    set_or_append_list(state.vrf_roots, index, vrf_root)
     set_or_append_list(state.balances, index, amount)
     set_or_append_list(state.previous_epoch_participation, index, ParticipationFlags(0b0000_0000))
     set_or_append_list(state.current_epoch_participation, index, ParticipationFlags(0b0000_0000))

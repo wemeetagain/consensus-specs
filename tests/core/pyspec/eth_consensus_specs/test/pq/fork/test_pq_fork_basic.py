@@ -88,7 +88,7 @@ def test_fork_all_registered(spec, phases, state):
     post_spec = phases[PQ]
     for index, validator in enumerate(post_state.validators):
         assert post_state.validators[index].pubkey == xmss_pubkeys[index]
-        assert post_state.validators[index].vrf_root == get_vrf_root(index)
+        assert post_state.vrf_roots[index] == get_vrf_root(index)
         assert validator.exit_epoch == post_spec.FAR_FUTURE_EPOCH
     assert len(post_state.builders) > 0
     for index, builder in enumerate(post_state.builders):
@@ -241,7 +241,7 @@ def test_fork_registrations_out_of_index_order(spec, phases, state):
 
     for index in range(len(post_state.validators)):
         assert post_state.validators[index].pubkey == xmss_pubkeys[index]
-        assert post_state.validators[index].vrf_root == get_vrf_root(index)
+        assert post_state.vrf_roots[index] == get_vrf_root(index)
 
 
 @with_phases(phases=[HEZE], other_phases=[PQ])

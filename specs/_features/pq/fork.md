@@ -11,6 +11,7 @@
   - [New `get_validator_pq_registrations`](#new-get_validator_pq_registrations)
   - [New `get_builder_pq_registrations`](#new-get_builder_pq_registrations)
   - [New `compute_validators`](#new-compute_validators)
+  - [New `compute_vrf_roots`](#new-compute_vrf_roots)
   - [New `compute_builders`](#new-compute_builders)
   - [New `compute_pending_deposits`](#new-compute_pending_deposits)
   - [New `compute_builder_pending_withdrawals`](#new-compute_builder_pending_withdrawals)
@@ -125,9 +126,8 @@ epoch, so `process_slashings` still applies its penalty.
 ```python
 def compute_validators(pre: heze.BeaconState) -> Validators:
     """
-    Return the validators with their XMSS public keys and VRF roots. An
-    unregistered validator gets keys derived from its BLS public key and is
-    exited.
+    Return the validators with their XMSS public keys. An unregistered
+    validator gets a key derived from its BLS public key and is exited.
     """
     epoch = heze.get_current_epoch(pre)
     registered = {
@@ -137,14 +137,11 @@ def compute_validators(pre: heze.BeaconState) -> Validators:
     validators = Validators()
     for index, validator in enumerate(pre.validators):
         if ValidatorIndex(index) in registered:
-            pq_data = registered[ValidatorIndex(index)]
-            pubkey = XMSSPubkey(pq_data[:40])
-            vrf_root = VRFRoot(pq_data[40:])
+            pubkey = XMSSPubkey(registered[ValidatorIndex(index)][:40])
             exit_epoch = validator.exit_epoch
             withdrawable_epoch = validator.withdrawable_epoch
         else:
             pubkey = compute_legacy_xmss_pubkey(validator.pubkey)
-            vrf_root = compute_legacy_vrf_root(validator.pubkey)
             exit_epoch = min(validator.exit_epoch, epoch)
             if validator.slashed:
                 withdrawable_epoch = validator.withdrawable_epoch
@@ -156,7 +153,6 @@ def compute_validators(pre: heze.BeaconState) -> Validators:
         validators.append(
             Validator(
                 pubkey=pubkey,
-                vrf_root=vrf_root,
                 withdrawal_credentials=validator.withdrawal_credentials,
                 effective_balance=validator.effective_balance,
                 slashed=validator.slashed,
@@ -167,6 +163,30 @@ def compute_validators(pre: heze.BeaconState) -> Validators:
             )
         )
     return validators
+```
+
+### New `compute_vrf_roots`
+
+*[New in PQ:EIP8530]*
+
+```python
+def compute_vrf_roots(pre: heze.BeaconState) -> VRFRoots:
+    """
+    Return the VRF root of each validator. An unregistered validator gets a
+    root derived from its BLS public key.
+    """
+    registered = {
+        registration.validator_index: registration.pq_data
+        for registration in get_validator_pq_registrations(pre)
+    }
+    vrf_roots = VRFRoots()
+    for index, validator in enumerate(pre.validators):
+        if ValidatorIndex(index) in registered:
+            vrf_root = VRFRoot(registered[ValidatorIndex(index)][40:])
+        else:
+            vrf_root = compute_legacy_vrf_root(validator.pubkey)
+        vrf_roots.append(vrf_root)
+    return vrf_roots
 ```
 
 ### New `compute_builders`
@@ -445,6 +465,8 @@ def upgrade_to_pq(pre: heze.BeaconState) -> BeaconState:
         attesting_sets=AttestingSets(),
         # [New in PQ:EIP8558]
         core_entry_balance=Gwei(0),
+        # [New in PQ:EIP8530]
+        vrf_roots=compute_vrf_roots(pre),
     )
 
     # [New in PQ:EIP8558]

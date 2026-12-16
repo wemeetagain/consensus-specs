@@ -41,7 +41,7 @@ def test_new_validator_bls_named_deposit_gets_legacy_key(spec, state):
     assert validator.pubkey == spec.compute_validator_deposit_pubkey(
         pubkeys[index], deposit.withdrawal_credentials
     )
-    assert validator.vrf_root == spec.compute_legacy_vrf_root(pubkeys[index])
+    assert state.vrf_roots[index] == spec.compute_legacy_vrf_root(pubkeys[index])
     assert validator.withdrawal_credentials == deposit.withdrawal_credentials
     epoch = spec.get_current_epoch(state)
     assert validator.activation_epoch == spec.FAR_FUTURE_EPOCH
@@ -246,7 +246,7 @@ def test_xmss_deposit_creates_entrant(spec, state):
     assert entrant.withdrawable_epoch == spec.FAR_FUTURE_EPOCH
     # It holds its key and VRF root
     assert state.validators[index].pubkey == xmss_pubkeys[index]
-    assert state.validators[index].vrf_root == get_vrf_root(index)
+    assert state.vrf_roots[index] == get_vrf_root(index)
     # No churn booked, and not in the attesting set
     assert state.earliest_consolidation_epoch == pre_earliest
     for epoch in (current_epoch, current_epoch + 1):
