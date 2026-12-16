@@ -66,7 +66,7 @@ def build_mock_validator(spec, i: int, balance: int):
         withdrawal_credentials = spec.BLS_WITHDRAWAL_PREFIX + spec.sha256(withdrawal_pubkey)[1:]
         max_effective_balance = spec.MAX_EFFECTIVE_BALANCE
 
-    validator = spec.Validator(
+    return spec.Validator(
         pubkey=xmss_pubkeys[i] if is_post_pq(spec) else active_pubkey,
         withdrawal_credentials=withdrawal_credentials,
         activation_eligibility_epoch=spec.FAR_FUTURE_EPOCH,
@@ -77,10 +77,6 @@ def build_mock_validator(spec, i: int, balance: int):
             balance - balance % spec.EFFECTIVE_BALANCE_INCREMENT, max_effective_balance
         ),
     )
-    if is_post_pq(spec):
-        validator.vrf_root = get_vrf_root(i)
-
-    return validator
 
 
 def get_sample_genesis_execution_payload(spec, eth1_block_hash=None):
@@ -159,6 +155,11 @@ def create_genesis_state(spec, validator_balances, activation_threshold, builder
             build_mock_validator(spec, i, state.balances[i]) for i in range(len(validator_balances))
         ]
     )
+
+    if is_post_pq(spec):
+        state.vrf_roots = spec.VRFRoots(
+            data=[get_vrf_root(i) for i in range(len(validator_balances))]
+        )
 
     # Process genesis activations
     for validator in state.validators:

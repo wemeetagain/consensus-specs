@@ -226,6 +226,7 @@ def run_fork_test(post_spec, pre_state):
     ranked_signers = get_signers(fork_epoch)
     signers = set(ranked_signers)
     assert len(post_state.validators) == len(pre_state.validators)
+    assert len(post_state.vrf_roots) == len(pre_state.validators)
     for index, (pre_validator, post_validator) in enumerate(
         zip(pre_state.validators, post_state.validators, strict=True)
     ):
@@ -236,12 +237,12 @@ def run_fork_test(post_spec, pre_state):
         # and otherwise derived from its BLS public key
         if index in registered:
             assert post_validator.pubkey == registered[index][:40]
-            assert post_validator.vrf_root == registered[index][40:]
+            assert post_state.vrf_roots[index] == registered[index][40:]
         else:
             assert post_validator.pubkey == post_spec.compute_legacy_xmss_pubkey(
                 pre_validator.pubkey
             )
-            assert post_validator.vrf_root == post_spec.compute_legacy_vrf_root(
+            assert post_state.vrf_roots[index] == post_spec.compute_legacy_vrf_root(
                 pre_validator.pubkey
             )
         # Only the signers are in the core, from the fork, so no validator

@@ -132,7 +132,7 @@ def test_voluntary_exit_request_vrf_root_ignored(spec, state):
     Only the XMSS public key of a validator names it, not its VRF root.
     """
     advance_past_shard_committee_period(spec, state)
-    vrf_root = state.validators[0].vrf_root
+    vrf_root = state.vrf_roots[0]
     voluntary_exit_request = spec.VoluntaryExitRequest(pubkey=vrf_root)
 
     yield from run_voluntary_exit_request_processing(
